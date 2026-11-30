@@ -39,6 +39,25 @@ body.tape #play.on{background:var(--fg);border-color:var(--fg);color:#0b0f18}
 body.tape .tapebar{display:flex}
 body:not(.tape) .tapeonly{display:none}
 .tapebar .row{min-width:170px;flex:1 1 170px}
+.deck{flex:1 1 100%;display:flex;flex-direction:column;gap:4px;min-width:0}
+.deck>span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
+.deck>span output{font-family:var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+#deck{display:block;width:100%;height:auto;max-height:170px;touch-action:none;user-select:none}
+#deck .body{fill:var(--raise);stroke:var(--muted)}
+#deck .reel path{fill:var(--panel);stroke:var(--muted)}
+#deck .reel{transform-box:fill-box;transform-origin:center}
+#deck.run .reel{animation:spin var(--rev,3s) linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#deck.run .reel{animation:none}}
+#deck .tape{fill:none;stroke:#8a5a2b;stroke-width:1.6}
+#deck .head{fill:var(--fg)}
+#deck text{fill:var(--muted);font-family:var(--mono);font-size:9px}
+#deck .len{fill:var(--fg);font-size:10px}
+#deck #m2{cursor:grab}
+#deck.drag #m2{cursor:grabbing}
+#deck #m2:focus{outline:none}
+#deck #m2:focus-visible .body{stroke:var(--grid);stroke-width:3}
+#deck #m2:hover .body{stroke:var(--fg)}
 .tapebar select{width:auto}
 .tapebar .facts{grid-template-columns:auto auto}
 .status{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:12ch}
@@ -118,7 +137,8 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
   </header>
 
   <div class="tapebar" id="tapebar" aria-label="Tape loop">
-    <label class="row"><span>Tape length <output id="tlenO">76 cm</output></span><input id="tlen" type="range" min="10" max="400" step="1" value="76" title="Distance between the record head of machine 1 and the playback head of machine 2. Double-click to reset"></label>
+    <div class="deck"><span>Tape length · drag the playback machine <output id="tlenO">76 cm</output></span>
+      <svg id="deck" viewBox="0 0 1000 120" aria-label="Two tape machines. The tape runs from the record head of machine 1 to the playback head of machine 2"></svg></div>
     <label class="row" style="flex:0 1 auto;min-width:0"><span>Speed</span><select id="tspd" title="Tape speed. Slower tape gives a longer delay and a darker sound">
       <option value="4.76">4.76 cm/s · 1⅞ ips</option><option value="9.53">9.53 cm/s · 3¾ ips</option><option value="19.05" selected>19.05 cm/s · 7½ ips</option><option value="38.1">38.1 cm/s · 15 ips</option></select></label>
     <label class="row"><span>Degradation <output id="tdegO">20% / pass</output></span><input id="tdeg" type="range" min="1" max="100" step="1" value="20" title="How much each repeat loses: level, high end, plus hiss and wow. Double-click to reset"></label>
@@ -535,12 +555,12 @@ function uiPlay(){const b=$('play'),t=S.mode==='tape';b.textContent=playing?(t?'
 /* ---------- Frippertronics tape loop (tape.js): Write to tape sends the picture into the loop ---------- */
 let tape=null;
 function tapeParams(){return {len:S.tlen,speed:S.tspd,deg:S.tdeg};}
-function dest(){if(S.mode!=='tape')return master;if(!tape){tape=Tape.makeTape(ctx,master);tape.set(tapeParams());}return tape.input;}
-function eraseTape(){if(tape){tape.dispose();tape=null;}}
+function dest(){if(S.mode!=='tape')return master;if(!tape){tape=Tape.makeTape(ctx,master);tape.set(tapeParams());deck.classList.add('run');}return tape.input;}
+function eraseTape(){if(tape){tape.dispose();tape=null;}deck.classList.remove('run');}
 function tapeFacts(){const d=Tape.tapeDelay(S.tlen,S.tspd),k=1-S.tdeg;
   $('tlenO').textContent=S.tlen+' cm';$('tdegO').textContent=Math.round(S.tdeg*100)+'% / pass';$('tdel').textContent=d.toFixed(3)+' s';
   $('trep').textContent=k<=0?'1':String(Math.max(1,Math.ceil(Math.log(1e-3)/Math.log(k))));
-  if(tape)tape.set(tapeParams());}
+  drawDeck();if(tape)tape.set(tapeParams());}
 function setMode(m){if(playing)stop();if(m!=='tape')eraseTape();S.mode=m;document.body.classList.toggle('tape',m==='tape');uiPlay();
   status(m==='tape'?'Tape loop · '+Tape.tapeDelay(S.tlen,S.tspd).toFixed(2)+' s':'Ready');}
 let reT=null;
@@ -708,10 +728,36 @@ $('loop').onchange=e=>{if(src)src.loop=e.target.checked;};
 $('play').onclick=()=>playing?stop():play();
 seg('mode','mode',()=>setMode(S.mode));
 $('erase').onclick=()=>{eraseTape();if(playing)startAt(ctx.currentTime-t0);status('Tape erased');};   // a write in progress carries on onto fresh tape
-$('tlen').oninput=e=>{S.tlen=+e.target.value;tapeFacts();};
+const REEL=[['2','m 46.115531,53.28822 c -2.932009,4.7e-5 -5.851451,0.38311 -8.684224,1.139466 -14.732582,3.93351 -24.981771,17.278041 -24.981938,32.526696 1.8e-5,2.962815 0.391142,5.912664 1.163237,8.773108 1.539875,5.70496 4.554191,10.90414 8.740035,15.07505 6.310059,6.28773 14.854895,9.81834 23.76289,9.81852 8.922095,-6e-5 17.479315,-3.54171 23.79183,-9.84694 4.174639,-4.16974 7.180102,-9.36341 8.71523,-15.060582 0.769657,-2.856098 1.159554,-5.801173 1.159619,-8.759156 C 79.782265,71.77258 69.621221,58.468991 54.974422,54.474194 52.087292,53.686901 49.10808,53.288063 46.115531,53.28822 Z'],['2','m 30.712338,91.145858 c 0.735709,2.703201 2.169873,5.16518 4.158403,7.138582 l -7.688937,7.68894 c -3.338027,-3.32317 -5.74263,-7.46635 -6.972185,-12.013224 z'],['2','m 61.522344,91.131388 10.503235,2.814299 c -1.224726,4.539263 -3.620481,8.677123 -6.94738,11.999263 l -7.688936,-7.688932 c 1.977217,-1.972435 3.402352,-4.429092 4.133081,-7.12463 z'],['2','m 46.115531,60.117778 c 2.395663,5.5e-5 4.780533,0.320888 7.09104,0.953946 l -2.814298,10.503235 c -1.392592,-0.387203 -2.831322,-0.583472 -4.276742,-0.583427 -1.384987,-1.02e-4 -2.764099,0.180039 -4.102592,0.535885 L 39.198641,61.024699 c 2.256351,-0.601965 4.581621,-0.906847 6.91689,-0.906921 z'],['1.2','m 20.209619,93.960156 a 26.836754,26.836754 0 0 0 6.972184,12.013224 l 7.688937,-7.68894 a 15.963135,15.963135 0 0 1 -4.158403,-7.138582 z'],['1.2','m 57.389262,98.256018 7.688936,7.688932 a 26.836754,26.836754 0 0 0 6.94738,-11.999263 L 61.522343,91.131388 a 15.963135,15.963135 0 0 1 -4.133081,7.12463 z'],['1.2','m 39.198641,61.024699 2.814298,10.502718 a 15.963135,15.963135 0 0 1 4.102592,-0.535885 15.963135,15.963135 0 0 1 4.276742,0.583427 l 2.814298,-10.503235 a 26.836754,26.836754 0 0 0 -7.09104,-0.953946 26.836754,26.836754 0 0 0 -6.91689,0.906921 z']];
+/* tape deck: two machines (the user's drawing), tape from machine 1's supply reel past its record head to machine 2's
+   playback head and take-up reel. Drag machine 2 (or focus it and use the arrow keys) to set the tape length. */
+const DK={sc:.6,y0:22,x1:10,rec:82,min:40,per:2};          // scene units; head distance = min + per·(len − 10)
+const deck=$('deck');
+function machine(id,x,label,head){const reel=(cx)=>`<g transform="translate(${cx},34.67)"><g class="reel"><g transform="translate(-46.1155,-86.955)">${REEL.map(([w,d])=>`<path stroke-width="${w}" d="${d}"/>`).join('')}</g></g></g>`;
+  return `<g id="${id}" transform="translate(${x},${DK.y0})"><g transform="scale(${DK.sc})"><rect class="body" stroke-width="2.784" x="16.38" y="18.733" width="135.516" height="100.899"/>${reel(34.67)}${reel(133.54)}</g>
+    <rect class="head" x="${head-4}" y="56" width="8" height="7" rx="1"/><text x="${head}" y="86" text-anchor="middle">${label}</text></g>`;}
+const H1=DK.rec-DK.x1, H2=28.8;                             // head x inside machine 1 and machine 2
+deck.innerHTML=machine('m1',DK.x1,'REC',H1)+machine('m2',0,'PLAY',H2)+'<path class="tape" id="tapePath"/><text class="len" id="lenTxt" y="12" text-anchor="middle"></text>';
+const m2=$('m2');m2.setAttribute('tabindex','0');m2.setAttribute('role','slider');m2.setAttribute('aria-label','Tape length');m2.setAttribute('aria-valuemin','10');m2.setAttribute('aria-valuemax','400');
+function drawDeck(){const d=DK.min+DK.per*(S.tlen-10),x2=DK.rec+d-H2,hy=DK.y0+59.5,rb=DK.y0+DK.sc*(34.67+33.67);
+  m2.setAttribute('transform',`translate(${x2},${DK.y0})`);
+  $('tapePath').setAttribute('d',`M${DK.x1+DK.sc*34.67} ${rb} L${DK.rec} ${hy} L${x2+H2} ${hy} L${x2+DK.sc*133.54} ${rb}`);
+  const t=$('lenTxt');t.setAttribute('x',Math.min(940,Math.max(60,DK.rec+d/2)));t.textContent=S.tlen+' cm · '+Tape.tapeDelay(S.tlen,S.tspd).toFixed(2)+' s';
+  m2.setAttribute('aria-valuenow',S.tlen);m2.setAttribute('aria-valuetext',S.tlen+' cm');
+  deck.style.setProperty('--rev',(60/S.tspd).toFixed(2)+'s');}
+function setLen(v){v=Math.round(Math.min(400,Math.max(10,v)));if(v===S.tlen)return;S.tlen=v;tapeFacts();}
+const sceneX=e=>{const p=deck.createSVGPoint();p.x=e.clientX;p.y=e.clientY;return p.matrixTransform(deck.getScreenCTM().inverse()).x;};
+let grab=null;
+m2.addEventListener('pointerdown',e=>{e.preventDefault();m2.focus();deck.setPointerCapture(e.pointerId);deck.classList.add('drag');
+  grab=sceneX(e)-(DK.min+DK.per*(S.tlen-10));});
+deck.addEventListener('pointermove',e=>{if(grab==null)return;setLen(10+(sceneX(e)-grab-DK.min)/DK.per);});
+const drop=()=>{grab=null;deck.classList.remove('drag');};deck.addEventListener('pointerup',drop);deck.addEventListener('pointercancel',drop);
+m2.addEventListener('keydown',e=>{const k=e.shiftKey?10:1,m={ArrowRight:k,ArrowUp:k,ArrowLeft:-k,ArrowDown:-k}[e.key];
+  if(m){e.preventDefault();setLen(S.tlen+m);}else if(e.key==='Home'){e.preventDefault();setLen(10);}else if(e.key==='End'){e.preventDefault();setLen(400);}});
+m2.addEventListener('dblclick',()=>setLen(76));
 $('tspd').onchange=e=>{S.tspd=+e.target.value;tapeFacts();};
 $('tdeg').oninput=e=>{S.tdeg=+e.target.value/100;tapeFacts();};
-for(const [id,v] of [['tlen',76],['tdeg',20]])$(id).ondblclick=e=>{e.target.value=v;e.target.dispatchEvent(new Event('input'));};
+for(const [id,v] of [['tdeg',20]])$(id).ondblclick=e=>{e.target.value=v;e.target.dispatchEvent(new Event('input'));};
 $('wav').onclick=exportWav;
 function updateFacts(){const p=S.spp,n=W*p+Math.round(S.rel*SR/1000);
   $('bpmO').textContent=(SR*60/(p*PPB)).toFixed(3)+' BPM';
