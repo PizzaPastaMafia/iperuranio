@@ -123,9 +123,9 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
       <p class="sub">An image synth built to SPEC.md rev 2. Each row is a sine voice on the selected map, anchored at the bottom row. The <b class="l">red</b> plane plays left and the <b class="r">green</b> plane plays right as two separate mono images with their own notes. <b class="c">Yellow</b> plays both, and blue is silent.</p>
     </div>
     <div class="transport">
-      <div class="seg" id="mode" role="group" aria-label="Playback mode" title="Organ plays the picture. Tape writes it onto a Frippertronics tape loop">
+      <div class="seg" id="mode" role="group" aria-label="Playback mode" title="Organ plays the picture. Frippertronics writes it onto a tape loop">
         <button type="button" data-v="organ" aria-pressed="true">Organ</button>
-        <button type="button" data-v="tape" aria-pressed="false">Tape loop</button>
+        <button type="button" data-v="tape" aria-pressed="false">Frippertronics</button>
       </div>
       <button id="play" type="button">▶ Play</button>
       <button id="erase" type="button" class="tapeonly" title="Wipe the tape loop">Erase tape</button>
@@ -136,7 +136,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
     </div>
   </header>
 
-  <div class="tapebar" id="tapebar" aria-label="Tape loop">
+  <div class="tapebar" id="tapebar" aria-label="Frippertronics">
     <div class="deck"><span>Tape length · drag the playback machine <output id="tlenO">76 cm</output></span>
       <svg id="deck" viewBox="0 0 1000 120" aria-label="Two tape machines. The tape runs from the record head of machine 1 to the playback head of machine 2"></svg></div>
     <label class="row" style="flex:0 1 auto;min-width:0"><span>Speed</span><select id="tspd" title="Tape speed. Slower tape gives a longer delay and a darker sound">
@@ -277,7 +277,7 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
     </section>
   </div>
 
-  <footer><kbd>Space</kbd> play/stop · <kbd>q</kbd> cycle channel · <kbd>j</kbd> swap left/right · <kbd>Ctrl/Cmd Z</kbd> undo. Export WAV saves the same render as a 32-bit float stereo file. Renders at 44.1 kHz and at MetaSynth's raw level, with no normalization; Out adds playback gain only. Tempo moves in whole samples per pixel at 32 pixels per beat. Each row and channel keeps one oscillator whose phase advances only while that row is lit, so a new note picks up where the last one stopped. Changing Size y keeps the bottom rows and adds or removes rows at the top. Row numbers in the readout count from the top, as in SPEC.md. <b>Tape loop</b> mode turns Play into Write to tape: the picture is recorded onto a Frippertronics loop of two tape machines, and each repeat comes back after tape length ÷ speed, losing the Degradation amount in level and high end and gaining a little hiss and wow. New writes layer on top of what is already looping. Erase tape wipes it.</footer>
+  <footer><kbd>Space</kbd> play/stop · <kbd>q</kbd> cycle channel · <kbd>j</kbd> swap left/right · <kbd>Ctrl/Cmd Z</kbd> undo. Export WAV saves the same render as a 32-bit float stereo file. Renders at 44.1 kHz and at MetaSynth's raw level, with no normalization; Out adds playback gain only. Tempo moves in whole samples per pixel at 32 pixels per beat. Each row and channel keeps one oscillator whose phase advances only while that row is lit, so a new note picks up where the last one stopped. Changing Size y keeps the bottom rows and adds or removes rows at the top. Row numbers in the readout count from the top, as in SPEC.md. <b>Frippertronics</b> mode turns Play into Write to tape: the picture is recorded onto a Frippertronics loop of two tape machines, and each repeat comes back after tape length ÷ speed, losing the Degradation amount in level and high end and gaining a little hiss and wow. New writes layer on top of what is already looping. Erase tape wipes it.</footer>
 </div>
 
 <script src="fx.js"></script>
@@ -562,7 +562,7 @@ function tapeFacts(){const d=Tape.tapeDelay(S.tlen,S.tspd),k=1-S.tdeg;
   $('trep').textContent=k<=0?'1':String(Math.max(1,Math.ceil(Math.log(1e-3)/Math.log(k))));
   drawDeck();if(tape)tape.set(tapeParams());}
 function setMode(m){if(playing)stop();if(m!=='tape')eraseTape();S.mode=m;document.body.classList.toggle('tape',m==='tape');uiPlay();
-  status(m==='tape'?'Tape loop · '+Tape.tapeDelay(S.tlen,S.tspd).toFixed(2)+' s':'Ready');}
+  status(m==='tape'?'Frippertronics · '+Tape.tapeDelay(S.tlen,S.tspd).toFixed(2)+' s':'Ready');}
 let reT=null;
 function changed(){dirtyPix=true;audioDirty=true;
   if(playing){clearTimeout(reT);reT=setTimeout(()=>render(()=>startAt(ctx.currentTime-t0)),120);}else status('Edited');}
