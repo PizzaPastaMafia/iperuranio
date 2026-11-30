@@ -14,6 +14,16 @@ BRANCH="${BRANCH:-master}"
 
 cd "$REPO_DIR"
 
+# git refuses to work in a checkout owned by another user ("dubious
+# ownership"), and the reset below needs to write the files anyway. Say how to
+# fix it instead of failing with git's message every minute.
+owner="$(stat -c %U .)"
+if [ "$owner" != "$(id -un)" ]; then
+    echo "$REPO_DIR belongs to $owner, but this runs as $(id -un)." >&2
+    echo "Fix it once with: sudo chown -R $(id -un): $REPO_DIR" >&2
+    exit 1
+fi
+
 git fetch --quiet origin "$BRANCH"
 old="$(git rev-parse HEAD)"
 new="$(git rev-parse "origin/$BRANCH")"
