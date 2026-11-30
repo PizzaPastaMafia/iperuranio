@@ -32,6 +32,15 @@ button:hover{border-color:var(--muted)}
 button:focus-visible,select:focus-visible,input:focus-visible,canvas:focus-visible{outline:2px solid var(--grid);outline-offset:2px}
 #play{background:var(--grid);border-color:var(--grid);color:#0b0f18;font-weight:700;min-width:96px}
 #play.on{background:var(--fg);border-color:var(--fg)}
+body.tape #play{background:var(--left);border-color:var(--left);color:#fff}
+body.tape #play.on{background:var(--fg);border-color:var(--fg);color:#0b0f18}
+#mode{flex-wrap:nowrap}
+.tapebar{display:none;flex-wrap:wrap;align-items:flex-end;gap:10px 22px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:12px 14px}
+body.tape .tapebar{display:flex}
+body:not(.tape) .tapeonly{display:none}
+.tapebar .row{min-width:170px;flex:1 1 170px}
+.tapebar select{width:auto}
+.tapebar .facts{grid-template-columns:auto auto}
 .status{font-family:var(--mono);font-size:12px;color:var(--muted);min-width:12ch}
 .status.warn{color:var(--warn)}
 label.inline{display:flex;align-items:center;gap:6px;color:var(--muted);font-size:13px}
@@ -95,13 +104,26 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
       <p class="sub">An image synth built to SPEC.md rev 2. Each row is a sine voice on the selected map, anchored at the bottom row. The <b class="l">red</b> plane plays left and the <b class="r">green</b> plane plays right as two separate mono images with their own notes. <b class="c">Yellow</b> plays both, and blue is silent.</p>
     </div>
     <div class="transport">
+      <div class="seg" id="mode" role="group" aria-label="Playback mode" title="Organ plays the picture. Tape writes it onto a Frippertronics tape loop">
+        <button type="button" data-v="organ" aria-pressed="true">Organ</button>
+        <button type="button" data-v="tape" aria-pressed="false">Tape loop</button>
+      </div>
       <button id="play" type="button">▶ Play</button>
+      <button id="erase" type="button" class="tapeonly" title="Wipe the tape loop">Erase tape</button>
       <button id="wav" type="button" title="Render the canvas to a 44.1 kHz stereo WAV (32-bit float, raw level)">Export WAV</button>
       <label class="inline"><input id="loop" type="checkbox" checked> Loop</label>
       <label class="inline">Out <input id="vol" type="range" min="-24" max="24" step="1" value="6" style="width:90px"><output id="volO">+6 dB</output></label>
       <span class="status" id="status">Ready</span>
     </div>
   </header>
+
+  <div class="tapebar" id="tapebar" aria-label="Tape loop">
+    <label class="row"><span>Tape length <output id="tlenO">76 cm</output></span><input id="tlen" type="range" min="10" max="400" step="1" value="76" title="Distance between the record head of machine 1 and the playback head of machine 2. Double-click to reset"></label>
+    <label class="row" style="flex:0 1 auto;min-width:0"><span>Speed</span><select id="tspd" title="Tape speed. Slower tape gives a longer delay and a darker sound">
+      <option value="4.76">4.76 cm/s · 1⅞ ips</option><option value="9.53">9.53 cm/s · 3¾ ips</option><option value="19.05" selected>19.05 cm/s · 7½ ips</option><option value="38.1">38.1 cm/s · 15 ips</option></select></label>
+    <label class="row"><span>Degradation <output id="tdegO">20% / pass</output></span><input id="tdeg" type="range" min="1" max="100" step="1" value="20" title="How much each repeat loses: level, high end, plus hiss and wow. Double-click to reset"></label>
+    <div class="facts"><span>Delay</span><span id="tdel">3.990 s</span><span>Repeats to −60 dB</span><span id="trep">31</span></div>
+  </div>
 
   <div class="stage" id="stage">
     <canvas id="ruler" title="Click a row to hear it"></canvas>
@@ -235,18 +257,19 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
     </section>
   </div>
 
-  <footer><kbd>Space</kbd> play/stop · <kbd>q</kbd> cycle channel · <kbd>j</kbd> swap left/right · <kbd>Ctrl/Cmd Z</kbd> undo. Export WAV saves the same render as a 32-bit float stereo file. Renders at 44.1 kHz and at MetaSynth's raw level, with no normalization; Out adds playback gain only. Tempo moves in whole samples per pixel at 32 pixels per beat. Each row and channel keeps one oscillator whose phase advances only while that row is lit, so a new note picks up where the last one stopped. Changing Size y keeps the bottom rows and adds or removes rows at the top. Row numbers in the readout count from the top, as in SPEC.md.</footer>
+  <footer><kbd>Space</kbd> play/stop · <kbd>q</kbd> cycle channel · <kbd>j</kbd> swap left/right · <kbd>Ctrl/Cmd Z</kbd> undo. Export WAV saves the same render as a 32-bit float stereo file. Renders at 44.1 kHz and at MetaSynth's raw level, with no normalization; Out adds playback gain only. Tempo moves in whole samples per pixel at 32 pixels per beat. Each row and channel keeps one oscillator whose phase advances only while that row is lit, so a new note picks up where the last one stopped. Changing Size y keeps the bottom rows and adds or removes rows at the top. Row numbers in the readout count from the top, as in SPEC.md. <b>Tape loop</b> mode turns Play into Write to tape: the picture is recorded onto a Frippertronics loop of two tape machines, and each repeat comes back after tape length ÷ speed, losing the Degradation amount in level and high end and gaining a little hiss and wow. New writes layer on top of what is already looping. Erase tape wipes it.</footer>
 </div>
 
 <script src="fx.js"></script>
 <script src="brushes.js"></script>
+<script src="tape.js"></script>
 <script>
 (()=>{
 const W=512,SR=44100,PPB=32,CUT=20000,BASEGAIN=0.099025;
 let H=256;
 let L=new Float32Array(W*H), R=new Float32Array(W*H);   // index r*W+c, r = rows from the bottom (n in SPEC)
 const $=id=>document.getElementById(id);
-const S={tool:'note',chan:'rg',size:3,bri:204/255,asp:0,ang:0,hard:.5,spc:.01,map:'semi',tune:3,spp:321,wave:'sine',att:4,rel:10,phase:'smallStereo',fxG:32,fxOff:0,fxShow:true};
+const S={tool:'note',chan:'rg',size:3,bri:204/255,asp:0,ang:0,hard:.5,spc:.01,map:'semi',tune:3,spp:321,wave:'sine',att:4,rel:10,phase:'smallStereo',fxG:32,fxOff:0,fxShow:true,mode:'organ',tlen:76,tspd:19.05,tdeg:.2};
 
 /* ---------- pitch maps (SPEC §1.2, anchored at the bottom row, Master tuning A3) ---------- */
 const SCALES={major:[0,2,4,5,7,9,11],minharm:[0,2,3,5,7,8,11],minmel:[0,2,3,5,7,9,11]};
@@ -484,7 +507,7 @@ function phi0(){ // SPEC §3.3: drawn per (row, channel) at each render
   return [pL,pR];}
 function render(then){renderId++;const prev=pending;pending=prev&&then?()=>{prev();then();}:(then||prev);status('Rendering…');const [phiL,phiR]=phi0();
   worker.postMessage({id:renderId,L,R,W,H,freqs,gains:rowGains(),sr:SR,spp:S.spp,att:S.att,rel:S.rel,wave:S.wave,phiL,phiR});}
-function startAt(offset){stopSrc();src=ctx.createBufferSource();src.buffer=buf;src.loop=$('loop').checked;src.connect(master);
+function startAt(offset){stopSrc();src=ctx.createBufferSource();src.buffer=buf;src.loop=$('loop').checked;src.connect(dest());
   const d=buf.duration;offset=((offset%d)+d)%d;
   src.onended=()=>{if(src&&!src.loop&&playing){playing=false;playX=-1;uiPlay();}};
   src.start(0,offset);t0=ctx.currentTime-offset;playing=true;uiPlay();tick();}
@@ -508,7 +531,18 @@ function exportWav(){const go=()=>{const a=document.createElement('a'),d=new Dat
   if(audioDirty||!out)render(go);else go();}
 function stop(){stopSrc();playing=false;playX=-1;uiPlay();}
 function tick(){if(!playing||!buf)return;let t=ctx.currentTime-t0;if($('loop').checked)t%=buf.duration;playX=Math.min(1,t*SR/(W*S.spp));requestAnimationFrame(tick);}
-function uiPlay(){const b=$('play');b.textContent=playing?'■ Stop':'▶ Play';b.classList.toggle('on',playing);}
+function uiPlay(){const b=$('play'),t=S.mode==='tape';b.textContent=playing?(t?'■ Stop writing':'■ Stop'):(t?'● Write to tape':'▶ Play');b.classList.toggle('on',playing);}
+/* ---------- Frippertronics tape loop (tape.js): Write to tape sends the picture into the loop ---------- */
+let tape=null;
+function tapeParams(){return {len:S.tlen,speed:S.tspd,deg:S.tdeg};}
+function dest(){if(S.mode!=='tape')return master;if(!tape){tape=Tape.makeTape(ctx,master);tape.set(tapeParams());}return tape.input;}
+function eraseTape(){if(tape){tape.dispose();tape=null;}}
+function tapeFacts(){const d=Tape.tapeDelay(S.tlen,S.tspd),k=1-S.tdeg;
+  $('tlenO').textContent=S.tlen+' cm';$('tdegO').textContent=Math.round(S.tdeg*100)+'% / pass';$('tdel').textContent=d.toFixed(3)+' s';
+  $('trep').textContent=k<=0?'1':String(Math.max(1,Math.ceil(Math.log(1e-3)/Math.log(k))));
+  if(tape)tape.set(tapeParams());}
+function setMode(m){if(playing)stop();if(m!=='tape')eraseTape();S.mode=m;document.body.classList.toggle('tape',m==='tape');uiPlay();
+  status(m==='tape'?'Tape loop · '+Tape.tapeDelay(S.tlen,S.tspd).toFixed(2)+' s':'Ready');}
 let reT=null;
 function changed(){dirtyPix=true;audioDirty=true;
   if(playing){clearTimeout(reT);reT=setTimeout(()=>render(()=>startAt(ctx.currentTime-t0)),120);}else status('Edited');}
@@ -672,6 +706,12 @@ $('phase').onchange=e=>{S.phase=e.target.value;changed();};
 $('vol').oninput=e=>{const d=+e.target.value;$('volO').textContent=(d>0?'+':'')+d+' dB';if(master)master.gain.setTargetAtTime(dbGain(d),ctx.currentTime,.02);};
 $('loop').onchange=e=>{if(src)src.loop=e.target.checked;};
 $('play').onclick=()=>playing?stop():play();
+seg('mode','mode',()=>setMode(S.mode));
+$('erase').onclick=()=>{eraseTape();if(playing)startAt(ctx.currentTime-t0);status('Tape erased');};   // a write in progress carries on onto fresh tape
+$('tlen').oninput=e=>{S.tlen=+e.target.value;tapeFacts();};
+$('tspd').onchange=e=>{S.tspd=+e.target.value;tapeFacts();};
+$('tdeg').oninput=e=>{S.tdeg=+e.target.value/100;tapeFacts();};
+for(const [id,v] of [['tlen',76],['tdeg',20]])$(id).ondblclick=e=>{e.target.value=v;e.target.dispatchEvent(new Event('input'));};
 $('wav').onclick=exportWav;
 function updateFacts(){const p=S.spp,n=W*p+Math.round(S.rel*SR/1000);
   $('bpmO').textContent=(SR*60/(p*PPB)).toFixed(3)+' BPM';
@@ -683,7 +723,7 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input,select,canvas
   else if(e.key==='q'){const o=['rg','r','g'],v=o[(o.indexOf(S.chan)+1)%3];S.chan=v;setSeg('chan',v);}
   else if(e.key==='j'){$('fxSwap').click();}});
 
-computeFreqs();presets.chords();updateFacts();
+computeFreqs();presets.chords();updateFacts();tapeFacts();
 new ResizeObserver(sizeCanvases).observe(view);sizeCanvases();loop();
 })();
 </script>

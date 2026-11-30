@@ -13,6 +13,7 @@ A clean-room study of MetaSynth CTX 2.0's Image Synth, and a Web Audio image syn
   - `html/engine.js`: the synthesis engine. It runs as a Web Worker and implements the spec.
   - `html/brushes.js`: image brush tips (180 × 180 greyscale, black = full force) and the GIMP `.gbr` / `.gih` reader
   - `html/fx.js`: the Image Synth effects (Echo, Motion Blur, Quantize and the rest) with the Effects Grid, as measured in SPEC.md §10
+  - `html/tape.js`: the Frippertronics tape loop used by Tape loop mode (two tape machines in a feedback loop: length ÷ speed sets the delay, Degradation sets what each pass loses)
   - `docker-compose.yml`: nginx behind Traefik
 - **`deploy/`**: a systemd timer that pulls `master` onto the server every minute
 - **`verify/`**: runs `engine.js` on the stimuli and compares the result with the renders, and runs `fx.js` on the effect stimuli and compares it with MetaSynth's pictures
