@@ -7,7 +7,7 @@
   const THREE = window.THREE;
   if (!THREE || !THREE.TextGeometry) return;
   const H = 40, PAD = 8, TURN = 9;                 // canvas height (CSS px), side margin, seconds per turn
-  // vertex colour gradient, corner to opposite corner: bottom-left (left channel red) to top-right (grid blue)
+  // per-face gradient colours: the left channel red to the grid blue
   const FROM = new THREE.Color(0xff5252), TO = new THREE.Color(0x5b84ff);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -15,13 +15,17 @@
   try { gl = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (_) { return; }
   gl.setClearColor(0x000000, 0);
 
-  // colour every vertex by how far along the bottom-left → top-right diagonal of the title's box it lies
+  // every face gets its own gradient, from one of its corners (FROM) to the opposite one (TO).
+  // Side walls are quads split into two triangles (a,b,d)(b,c,d): a is FROM, c is TO, b and d sit halfway.
+  // Cap triangles run FROM at their first corner, halfway at the second and TO at the third.
   function gradient(geo) {
-    const p = geo.attributes.position, b = geo.boundingBox, dx = b.max.x - b.min.x, dy = b.max.y - b.min.y, dd = dx * dx + dy * dy;
-    const col = new Float32Array(p.count * 3), c = new THREE.Color();
-    for (let i = 0; i < p.count; i++) {
-      const t = Math.min(1, Math.max(0, ((p.getX(i) - b.min.x) * dx + (p.getY(i) - b.min.y) * dy) / dd));
-      c.copy(FROM).lerp(TO, t); col[3 * i] = c.r; col[3 * i + 1] = c.g; col[3 * i + 2] = c.b;
+    const n = geo.attributes.position.count, col = new Float32Array(n * 3), mid = FROM.clone().lerp(TO, .5);
+    const put = (i, c) => { col[3 * i] = c.r; col[3 * i + 1] = c.g; col[3 * i + 2] = c.b; };
+    for (const g of geo.groups) {
+      const end = g.start + g.count;
+      if (g.materialIndex === 1) for (let i = g.start; i + 5 < end; i += 6) {
+        put(i, FROM); put(i + 1, mid); put(i + 2, mid); put(i + 3, mid); put(i + 4, TO); put(i + 5, mid);
+      } else for (let i = g.start; i + 2 < end; i += 3) { put(i, FROM); put(i + 1, mid); put(i + 2, TO); }
     }
     geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
   }
