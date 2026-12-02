@@ -78,6 +78,11 @@ label.inline output{font-family:var(--mono);font-size:12px;color:var(--fg);min-w
 @media (max-width:520px){.panels{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
 .panel h2{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--grid);font-weight:700}
+/* Experiment: titles3d.js turns each panel title into a rotating 3D text model. The heading text stays for screen readers;
+   without WebGL or three.js the flat title above shows instead. */
+.panel h2.t3d{margin:-6px -6px -4px;line-height:0}
+.panel h2.t3d canvas{display:block;width:100%;height:40px}
+.vh{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .row{display:flex;flex-direction:column;gap:5px}
 .row>span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
 .row>span output{font-family:var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
@@ -283,6 +288,8 @@ kbd{font-family:var(--mono);font-size:11px;border:1px solid var(--line);border-r
 <script src="fx.js"></script>
 <script src="brushes.js"></script>
 <script src="tape.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="titles3d.js"></script>
 <script>
 (()=>{
 const W=512,SR=44100,PPB=32,CUT=20000,BASEGAIN=0.099025;
