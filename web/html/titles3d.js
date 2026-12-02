@@ -7,24 +7,37 @@
   const THREE = window.THREE;
   if (!THREE || !THREE.TextGeometry) return;
   const H = 40, PAD = 8, TURN = 9;                 // canvas height (CSS px), side margin, seconds per turn
-  const FRONT = 0x8fabff, SIDE = 0x2c48a6;         // face and extrusion, from the grid blue
+  // vertex colour gradient, corner to opposite corner: bottom-left (left channel red) to top-right (grid blue)
+  const FROM = new THREE.Color(0xff5252), TO = new THREE.Color(0x5b84ff);
   const still = matchMedia('(prefers-reduced-motion: reduce)');
 
   let gl;
   try { gl = new THREE.WebGLRenderer({ antialias: true, alpha: true }); } catch (_) { return; }
   gl.setClearColor(0x000000, 0);
 
+  // colour every vertex by how far along the bottom-left → top-right diagonal of the title's box it lies
+  function gradient(geo) {
+    const p = geo.attributes.position, b = geo.boundingBox, dx = b.max.x - b.min.x, dy = b.max.y - b.min.y, dd = dx * dx + dy * dy;
+    const col = new Float32Array(p.count * 3), c = new THREE.Color();
+    for (let i = 0; i < p.count; i++) {
+      const t = Math.min(1, Math.max(0, ((p.getX(i) - b.min.x) * dx + (p.getY(i) - b.min.y) * dy) / dd));
+      c.copy(FROM).lerp(TO, t); col[3 * i] = c.r; col[3 * i + 1] = c.g; col[3 * i + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  }
+
   fetch('archivo-800.typeface.json').then(r => r.json()).then(json => {
     const font = new THREE.FontLoader().parse(json);
-    const front = new THREE.MeshStandardMaterial({ color: FRONT, roughness: .45, metalness: .15 });
-    const side = new THREE.MeshStandardMaterial({ color: SIDE, roughness: .6, metalness: .1 });
+    // roughness 0: a fully smooth, glossy surface; the colour comes from the vertices
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0, metalness: 0 });
     const titles = [...document.querySelectorAll('.panel h2')].map((h2, i) => {
       const text = h2.textContent.trim().toUpperCase();
       const geo = new THREE.TextGeometry(text, { font, size: 1, height: .38, curveSegments: 5,
         bevelEnabled: true, bevelThickness: .04, bevelSize: .03, bevelSegments: 2 });
       geo.computeBoundingBox(); geo.center();
       const b = geo.boundingBox, w = b.max.x - b.min.x;
-      const mesh = new THREE.Mesh(geo, [front, side]);
+      gradient(geo);
+      const mesh = new THREE.Mesh(geo, mat);
       const scene = new THREE.Scene();
       scene.add(mesh, new THREE.AmbientLight(0xffffff, .5));
       const key = new THREE.DirectionalLight(0xffffff, 1.1); key.position.set(-2, 3, 4); scene.add(key);
