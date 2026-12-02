@@ -77,7 +77,13 @@ label.inline output{font-family:var(--mono);font-size:12px;color:var(--fg);min-w
 @media (max-width:760px){.panels{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:520px){.panels{grid-template-columns:minmax(0,1fr)}}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:14px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.panel h2{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.12em;color:var(--grid);font-weight:700}
+/* Experiment: section titles as extruded 3D type. Stacked hard shadows build the depth in darkening blues, a soft one grounds it, and a slight tilt sells the perspective. */
+.panel h2{margin:0 0 2px;font-size:16px;line-height:1.15;text-transform:uppercase;letter-spacing:.08em;color:#8fabff;font-weight:800;
+  text-shadow:1px 1px 0 #5b84ff,2px 2px 0 #4c71e0,3px 3px 0 #3e5fc2,4px 4px 0 #314ea3,5px 5px 0 #253d84,6px 6px 0 #1a2d66,7px 7px 10px rgba(0,0,0,.75);
+  transform:perspective(240px) rotateX(14deg) skewX(-6deg);transform-origin:left bottom;
+  transition:transform .25s ease,text-shadow .25s ease}
+.panel:hover h2,.panel:focus-within h2{transform:perspective(240px) rotateX(0deg) skewX(-6deg) translate(-2px,-2px)}
+@media (prefers-reduced-motion:reduce){.panel h2{transition:none}}
 .row{display:flex;flex-direction:column;gap:5px}
 .row>span{font-size:12px;color:var(--muted);display:flex;justify-content:space-between;gap:8px}
 .row>span output{font-family:var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
