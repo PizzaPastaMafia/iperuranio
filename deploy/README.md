@@ -54,4 +54,5 @@ sudo systemctl start iperuranio-update.service  # run it once right now
 ## Notes
 
 - The script makes the checkout match `master` exactly, so don't edit tracked files on the server; they will be overwritten on the next update. Untracked files such as `web/.env` are kept.
+- The checkout must belong to the `User=` in the service file. If you cloned it as root or another user, the service fails with "dubious ownership"; fix it with `sudo chown -R <user>: /opt/iperuranio`, then `sudo systemctl start iperuranio-update.service`.
 - To deploy another branch, add `Environment=BRANCH=other-branch` to the service file.
